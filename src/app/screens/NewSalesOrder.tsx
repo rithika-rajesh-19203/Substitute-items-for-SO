@@ -8,7 +8,7 @@ import { available, itemByName, money, round } from '../data/items';
 import type { Item, Substitutes } from '../data/items';
 import type { OrderLine, SalesOrder } from '../data/orders';
 import { CHANNELS, CUSTOMERS, LOCATIONS, matchRule } from '../data/rules';
-import type { SubstituteRule } from '../data/rules';
+import type { PriceAllocation, SubstituteRule } from '../data/rules';
 import { notInFlow } from '../data/flow';
 import { SubstituteItems } from './SubstituteItems';
 import type { Allocation, ShortageMode } from './SubstituteItems';
@@ -27,6 +27,8 @@ export interface NewSalesOrderProps {
   /** Settings → Substitute Items → Preferences. */
   autoApply: boolean;
   rules: SubstituteRule[];
+  /** Whose price a substitute line takes. */
+  priceAllocation: PriceAllocation;
   nextNumber: string;
   onCancel: () => void;
   onSave: (order: SalesOrder) => void;
@@ -60,7 +62,7 @@ interface Swap {
   rule?: string;
 }
 
-export function NewSalesOrder({ items, subs, autoApply, rules, nextNumber, onCancel, onSave }: NewSalesOrderProps) {
+export function NewSalesOrder({ items, subs, autoApply, rules, priceAllocation, nextNumber, onCancel, onSave }: NewSalesOrderProps) {
   const [values, setValues] = useState<Record<string, string>>({
     number: nextNumber, date: '14/12/2026', terms: 'Net 15', customer: 'Mr. Jeh Faran',
     location: LOCATIONS[0], channel: CHANNELS[0],
@@ -120,7 +122,7 @@ export function NewSalesOrder({ items, subs, autoApply, rules, nextNumber, onCan
   //  substitution rule names swaps the matching line on the spot — the same
   //  "Substituted Item" band as the dialog makes. Changing the criteria takes the
   //  earlier automatic swaps back first, so the rows always reflect the form.
-  const plainSig = rows.filter((r) => r.kind === 'item' && !swaps.some((w) => w.altRowIds.includes(r.id))).map((r) => `${r.id}|${r.values?.item ?? ''}`).join(',');
+  const plainSig = rows.filter((r) => r.kind === 'item' && !swaps.some((w) => w.altRowIds.includes(r.id))).map((r) => `${r.id}|${r.values?.item ?? ''}|${r.values?.qty ?? ''}`).join(',');
   useEffect(() => {
     let next = rows;
     const kept: Swap[] = [];
@@ -145,7 +147,7 @@ export function NewSalesOrder({ items, subs, autoApply, rules, nextNumber, onCan
       for (const row of [...next]) {
         const name = row.values?.item ?? '';
         const it = itemByName(items, name);
-        const qty = num(row.values?.qty);
+        const qty = (row.values?.qty ?? '').trim() === '' ? 1 : num(row.values?.qty); // a blank quantity shows as 1
         if (row.kind !== 'item' || !it || it.type !== 'inventory' || qty <= 0) continue;
         const short = qty > available(it);
         if (short && shortageMode === 'wait') continue;
@@ -158,7 +160,7 @@ export function NewSalesOrder({ items, subs, autoApply, rules, nextNumber, onCan
         const stamp = `${Date.now()}-${row.id}`;
         const alt: ProductRow = {
           id: `alt-${stamp}`, kind: 'item', note: `Substituted Item: ${name}`,
-          values: { item: hit.sub.name, qty: String(need), rate: hit.sub.rate ? String(hit.sub.rate) : row.values?.rate ?? '' },
+          values: { item: hit.sub.name, qty: String(need), rate: priceAllocation === 'original' || !hit.sub.rate ? row.values?.rate ?? '' : String(hit.sub.rate) },
         };
         const head: ProductRow[] = split ? [{ ...row, values: { ...row.values, qty: String(have) } }] : [];
         next = [...next.slice(0, at), ...head, alt, ...next.slice(at + 1)];
@@ -168,7 +170,7 @@ export function NewSalesOrder({ items, subs, autoApply, rules, nextNumber, onCan
     if (next !== rows) { setRows(next); setSwaps(kept); }
     else if (kept.length !== swaps.length) setSwaps(kept);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [values.customer, values.location, values.channel, autoApply, rules, shortageMode, plainSig]);
+  }, [values.customer, values.location, values.channel, autoApply, rules, priceAllocation, shortageMode, plainSig]);
 
   const errors: Record<string, string> = {};
   if (submitted) {
@@ -205,7 +207,7 @@ export function NewSalesOrder({ items, subs, autoApply, rules, nextNumber, onCan
           .map((id) => items.find((i) => i.id === id))
           .find((alt): alt is Item => Boolean(alt) && alt!.type === 'inventory' && available(alt!) >= need);
         if (!pick) return [line];
-        const sub: OrderLine = { ...line, item: pick.name, qty: need, rate: pick.rate || line.rate, substituteFor: line.substituteFor ?? it.name, viaRule: ruled?.label };
+        const sub: OrderLine = { ...line, item: pick.name, qty: need, rate: priceAllocation === 'original' ? line.rate : pick.rate || line.rate, substituteFor: line.substituteFor ?? it.name, viaRule: ruled?.label };
         return split ? [{ ...line, qty: have }, sub] : [sub];
       });
     onSave({
@@ -346,6 +348,7 @@ export function NewSalesOrder({ items, subs, autoApply, rules, nextNumber, onCan
           onModeChange={setShortageMode}
           suggest={(need) => matchRule(rules, subItem, ctx(), need, items)}
           rate={num(subRow.values?.rate)}
+          priceAllocation={priceAllocation}
           qty={num(subRow.values?.qty)}
           substitutes={(subs[subItem.id] ?? []).map((id) => items.find((i) => i.id === id)).filter((i): i is Item => Boolean(i))}
           onCancel={() => setSubstituting(null)}

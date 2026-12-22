@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Inline, Modal, Select, Stack, StatusBadge, Surface, Text } from '@canon';
+import { Banner, Button, Inline, Modal, Select, Stack, StatusBadge, Surface, Text } from '@canon';
 import { available } from '../data/items';
 import type { Item, Substitutes } from '../data/items';
 import { FIELDS, OPS } from '../data/rules';
@@ -8,7 +8,7 @@ import type { Branch, Condition, Field, Op, SubstituteRule } from '../data/rules
 /**
  * SUBSTITUTION RULE — created and kept per item, from its Substitute Items tab.
  *
- *   one modal: Rule 1…N, each = conditions (location / customer / sales channel) + the substitute to prefer.
+ *   one modal, one rule per item: conditions (location / customer / sales channel) + the substitute to prefer.
  *
  * Applied only when Settings → Substitute Items → Preferences says Automatically.
  */
@@ -30,7 +30,7 @@ export function SubstitutionRuleEditor({ item, items, subs, rule, onSave, onCanc
   const blankBranch = (): Branch => ({ id: uid(), conditions: [blankCondition()], substituteId: '' });
   const [name] = useState(() => rule?.name ?? `${item.name} rule`);
   const [id] = useState(() => rule?.id ?? uid());
-  const [branches, setBranches] = useState<Branch[]>(() => (rule?.branches.length ? structuredClone(rule.branches) : [blankBranch()]));
+  const [branches, setBranches] = useState<Branch[]>(() => (rule?.branches.length ? structuredClone(rule.branches.slice(0, 1)) : [blankBranch()]));
   const [tried, setTried] = useState(false);
   const options = (subs[item.id] ?? []).map((sid) => items.find((i) => i.id === sid)).filter((i): i is Item => Boolean(i));
 
@@ -40,7 +40,7 @@ export function SubstitutionRuleEditor({ item, items, subs, rule, onSave, onCanc
   const complete = (b: Branch) => b.substituteId !== '' && b.conditions.every((c) => c.value);
   const save = () => {
     setTried(true);
-    if (branches.every(complete)) onSave({ id, name, itemId: item.id, branches });
+    if (branches.slice(0, 1).every(complete)) onSave({ id, name, itemId: item.id, branches: branches.slice(0, 1) });
   };
 
   return (
@@ -56,18 +56,17 @@ export function SubstitutionRuleEditor({ item, items, subs, rule, onSave, onCanc
         <Stack gap={1}>
           <Text weight="semibold">{item.name}</Text>
           <Text size="body-sm" tone="secondary">
-            Choose which substitute to use based on the order&apos;s location, customer or sales channel. Rules are checked top to bottom; the first rule that matches, and whose substitute has enough stock, is used ahead of the priority order. Applied only when substitutes are set to apply automatically.
+            Choose which substitute to use based on the order&apos;s location, customer or sales channel. When the rule matches, and its substitute has enough stock, that substitute is used ahead of the priority order. Applied only when substitutes are set to apply automatically.
           </Text>
         </Stack>
 
-        {branches.map((b, n) => (
+        <Banner tone="info">This rule applies only to the sales flow, such as sales orders. It is not used in purchases or any other transaction.</Banner>
+
+        {branches.slice(0, 1).map((b, n) => (
           <Surface key={b.id} tone="sunken" pad={8} radius="card" border="default">
             <Stack gap={6}>
-              <Inline gap={4} align="center" justify="between">
+              <Inline gap={4} align="center">
                 <StatusBadge status="success" emphasis="solid">{`Rule ${n + 1}`}</StatusBadge>
-                {branches.length > 1 && (
-                  <Button emphasis="secondary" size="sm" icon="delete" label="Delete rule" onClick={() => setBranches((bs) => bs.filter((x) => x.id !== b.id))} />
-                )}
               </Inline>
 
               <Stack gap={3}>
@@ -110,9 +109,6 @@ export function SubstitutionRuleEditor({ item, items, subs, rule, onSave, onCanc
           </Surface>
         ))}
 
-        <Inline>
-          <Button emphasis="secondary" icon="plus-circle" onClick={() => setBranches((bs) => [...bs, blankBranch()])}>Add Rule</Button>
-        </Inline>
       </Stack>
     </Modal>
   );

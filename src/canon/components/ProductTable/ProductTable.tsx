@@ -497,12 +497,16 @@ export function ProductTable({
                       <td className={cn(CELL, 'text-center text-text-secondary font-regular')}>
                         {numbers[i]}
                       </td>
-                      {dataCols.map((c) => {
+                      {dataCols.map((c, ci) => {
                         const v = row.values?.[c.id] ?? '';
+                        //  A note is a second line INSIDE the first data cell, so the
+                        //  row is two high and every control stays on the top line.
+                        const noted = Boolean(row.note);
+                        const line = noted ? 'h-pt-row' : 'h-full';
                         return (
-                          <td key={c.id} className={cn(CELL, c.flex && 'min-w-pt-flex-min')}>
+                          <td key={c.id} className={cn(CELL, c.flex && 'min-w-pt-flex-min', noted && 'align-top')}>
                             {c.kind === 'select' ? (
-                              <span className="flex h-full items-center gap-2">
+                              <span className={cn('flex items-center gap-2', line)}>
                               <Select
                                 options={c.options ?? []}
                                 value={v}
@@ -526,7 +530,7 @@ export function ProductTable({
                                 value={v}
                                 unit={row.values?.[`${c.id}:unit`] || c.unit.default}
                                 label={`${c.label}, row ${numbers[i]}`}
-                                inputClass={cn(cellText, 'placeholder:text-text-placeholder')}
+                                inputClass={cn(cellText, noted && 'h-pt-row', 'placeholder:text-text-placeholder')}
                                 onChange={(patch) => onRowsChange(rows.map((r) => (
                                   r.id === row.id ? { ...r, values: { ...r.values, ...patch } } : r
                                 )))}
@@ -555,24 +559,19 @@ export function ProductTable({
                                 //  It does not inherit `color`, and without this
                                 //  the browser paints its own #757575 while the
                                 //  audited token never appears on screen.
-                                className={cn(cellText, 'placeholder:text-text-placeholder')}
+                                className={cn(cellText, noted && 'h-pt-row', 'placeholder:text-text-placeholder')}
                               />
                             )}
+                            {noted && ci === 0 ? (
+                              <div className="box-border h-pt-row -mx-6 ps-8 flex items-center bg-primary-subtle text-body font-semibold text-text-default">
+                                {row.note}
+                              </div>
+                            ) : null}
                           </td>
                         );
                       })}
-                      <td className={cn(CELL, RAIL, 'text-center')}>{railBtn(row.id)}</td>
+                      <td className={cn(CELL, RAIL, 'text-center', row.note && 'align-top')}>{railBtn(row.id)}</td>
                     </tr>
-                    {row.note ? (
-                      <tr>
-                        <td
-                          colSpan={dataCols.length + 2}
-                          className="box-border h-pt-row py-0 ps-8 bg-primary-subtle text-body font-semibold text-text-default border-b border-border-divider"
-                        >
-                          {row.note}
-                        </td>
-                      </tr>
-                    ) : null}
                     </Fragment>
                   )
                 ))}

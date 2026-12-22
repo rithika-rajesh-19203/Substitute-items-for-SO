@@ -11,6 +11,9 @@ import type { Item } from './items';
  * Automatic — otherwise the user picks by hand.
  */
 
+/** Settings → Substitute Items → Price allocation: whose rate the substitute line carries. */
+export type PriceAllocation = 'substitute' | 'original';
+
 export type Field = 'customer' | 'location' | 'channel';
 export type Op = 'is' | 'is not';
 

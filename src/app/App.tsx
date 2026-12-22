@@ -8,7 +8,7 @@ import { notInFlow } from './data/flow';
 import { Shell } from './screens/Shell';
 import { ItemsList, ItemsModule } from './screens/ItemsModule';
 import { NewSalesOrder } from './screens/NewSalesOrder';
-import type { SubstituteRule } from './data/rules';
+import type { PriceAllocation, SubstituteRule } from './data/rules';
 import { Settings } from './screens/Settings';
 import type { ApplyMode } from './screens/Settings';
 import { SalesOrderDetails } from './screens/SalesOrderDetails';
@@ -42,6 +42,7 @@ export function App() {
   const [rules, setRules] = useState<SubstituteRule[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [applyMode, setApplyMode] = useState<ApplyMode>('automatic');
+  const [priceAllocation, setPriceAllocation] = useState<PriceAllocation>('substitute');
 
   //  The nav's `+` is registered once; see data/books.tsx for why it is a
   //  dispatcher. In an effect — registering is a side effect.
@@ -52,7 +53,7 @@ export function App() {
   const reset = () => {
     setItems(ITEMS); setSubs({}); setActiveItem(SHOW_FIRST); setMapping(false); setItemNotice(null);
     setOrders(SALES_ORDERS); setOrderId(SALES_ORDERS[0].id); setOrderNotice(null); setPage('list');
-    setSettingsOpen(false); setApplyMode('automatic'); setRules([]);
+    setSettingsOpen(false); setApplyMode('automatic'); setPriceAllocation('substitute'); setRules([]);
   };
 
   const nextNumber = `SO-${String(73 + orders.length - SALES_ORDERS.length).padStart(5, '0')}`;
@@ -116,6 +117,7 @@ export function App() {
           subs={subs}
           autoApply={applyMode === 'automatic'}
           rules={rules}
+          priceAllocation={priceAllocation}
           nextNumber={nextNumber}
           onCancel={() => setPage('orders')}
           onSave={save}
@@ -131,7 +133,7 @@ export function App() {
         />
       )}
       {settingsOpen && (
-        <Settings applyMode={applyMode} onApplyModeChange={setApplyMode} onClose={() => setSettingsOpen(false)} />
+        <Settings applyMode={applyMode} onApplyModeChange={setApplyMode} priceAllocation={priceAllocation} onPriceAllocationChange={setPriceAllocation} onClose={() => setSettingsOpen(false)} />
       )}
     </Shell>
   );

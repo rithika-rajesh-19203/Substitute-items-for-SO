@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Banner, Button, Checkbox, Divider, Icon, InputField, Radio, Select, Stack, Inline, Surface, Tabs, Text } from '@canon';
 import { notInFlow } from '../data/flow';
+import type { PriceAllocation } from '../data/rules';
 
 /**
  * ALL SETTINGS — the full-screen settings area, not a page inside the ERP shell.
@@ -36,6 +37,11 @@ const OPTIONS: { id: ApplyMode; label: string; help: string }[] = [
   },
 ];
 
+const PRICE_OPTIONS: { id: PriceAllocation; label: string; help: string }[] = [
+  { id: 'substitute', label: "Substitute item's price", help: "The substitute line is priced at the substitute item's own selling price." },
+  { id: 'original', label: "Parent item's price", help: "The substitute line is priced at the rate of the item that was originally ordered, so the customer's price does not change." },
+];
+
 const GENERAL_PREFS = [
   { label: 'Set a decimal rate for your item quantity', options: ['2', '0', '1', '3', '4'] },
   { label: 'Measure dimensions in', options: ['cm', 'in', 'mm'] },
@@ -47,13 +53,16 @@ const GENERAL_PREFS = [
 export interface SettingsProps {
   applyMode: ApplyMode;
   onApplyModeChange: (next: ApplyMode) => void;
+  priceAllocation: PriceAllocation;
+  onPriceAllocationChange: (next: PriceAllocation) => void;
   onClose: () => void;
 }
 
-export function Settings({ applyMode, onApplyModeChange, onClose }: SettingsProps) {
+export function Settings({ applyMode, onApplyModeChange, priceAllocation, onPriceAllocationChange, onClose }: SettingsProps) {
   const [prefs, setPrefs] = useState<Record<string, string>>({});
   const [dup, setDup] = useState(false);
   const [draft, setDraft] = useState<ApplyMode>(applyMode);
+  const [priceDraft, setPriceDraft] = useState<PriceAllocation>(priceAllocation);
   const [saved, setSaved] = useState(false);
 
   return (
@@ -165,10 +174,28 @@ export function Settings({ applyMode, onApplyModeChange, onClose }: SettingsProp
                     </label>
                   ))}
                 </Stack>
+                <Divider />
+                <Stack gap={2}>
+                  <Text size="heading" weight="semibold">Price allocation</Text>
+                  <Text size="body" tone="secondary">When a substitute item is associated with a line in a transaction, choose whose price the substitute line takes.</Text>
+                </Stack>
+                <Stack gap={6}>
+                  {PRICE_OPTIONS.map((o) => (
+                    <label key={o.id}>
+                      <Inline gap={4} align="start">
+                        <Radio className="mt-2" name="price-allocation" checked={priceDraft === o.id} onChange={() => { setPriceDraft(o.id); setSaved(false); }} />
+                        <Stack gap={1}>
+                          <Text size="body" weight="medium">{o.label}</Text>
+                          <Text size="caption" tone="secondary">{o.help}</Text>
+                        </Stack>
+                      </Inline>
+                    </label>
+                  ))}
+                </Stack>
               </Stack>
               <Divider />
               <Inline gap={4} className="px-20 py-6 flex-none">
-                <Button onClick={() => { onApplyModeChange(draft); setSaved(true); }} disabled={draft === applyMode && !saved}>Save</Button>
+                <Button onClick={() => { onApplyModeChange(draft); onPriceAllocationChange(priceDraft); setSaved(true); }} disabled={draft === applyMode && priceDraft === priceAllocation && !saved}>Save</Button>
               </Inline>
             </>
         </Surface>

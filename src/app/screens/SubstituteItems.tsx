@@ -37,6 +37,8 @@ export interface SubstituteItemsProps {
   /** The line's rate and quantity, as they are on the order now. */
   rate: number;
   qty: number;
+  /** Whose price a substitute takes: its own, or the original item's (this line's rate). */
+  priceAllocation?: 'substitute' | 'original';
   /** Mapped substitutes, highest priority first. */
   substitutes: Item[];
   onCancel: () => void;
@@ -50,15 +52,16 @@ const num = (v: string) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-export function SubstituteItems({ mode, onModeChange, suggest, original, rate, qty, substitutes, onCancel, onReplace }: SubstituteItemsProps) {
+export function SubstituteItems({ mode, onModeChange, suggest, original, rate, qty, priceAllocation = 'substitute', substitutes, onCancel, onReplace }: SubstituteItemsProps) {
   //  Partial: the original is offered too, and starts with what it has.
   const have = Math.max(0, available(original));
   //  A matching substitution rule pre-selects its substitute for what is needed.
   const needFor = (m: ShortageMode) => (m === 'partial' && have > 0 && have < qty ? round(qty - have) : qty);
   const ruleFor = (m: ShortageMode) => (m === 'wait' ? undefined : suggest?.(needFor(m)));
+  const priceOf = (it?: Item) => (priceAllocation === 'original' ? String(rate) : it?.rate ? String(it.rate) : '');
   const blank = (m: ShortageMode, key: number): Draft => {
     const r = ruleFor(m);
-    return { key, itemId: r?.sub.id ?? '', rate: r?.sub.rate ? String(r.sub.rate) : '', qty: String(needFor(m)) };
+    return { key, itemId: r?.sub.id ?? '', rate: priceOf(r?.sub), qty: String(needFor(m)) };
   };
   const initial = (m: ShortageMode): Draft[] => (m === 'partial' && have > 0 && have < qty
     ? [{ key: 1, itemId: original.id, rate: String(rate), qty: String(have) }, blank(m, 2)]
@@ -76,7 +79,7 @@ export function SubstituteItems({ mode, onModeChange, suggest, original, rate, q
   const patch = (key: number, p: Partial<Draft>) => setRows((r) => r.map((x) => (x.key === key ? { ...x, ...p } : x)));
   const pick = (key: number, itemId: string) => {
     const it = pool.find((s) => s.id === itemId);
-    patch(key, { itemId, rate: it === original ? String(rate) : it?.rate ? String(it.rate) : '' });
+    patch(key, { itemId, rate: it === original ? String(rate) : priceOf(it) });
   };
   const add = () => setRows((r) => [...r, { key: Math.max(...r.map((x) => x.key)) + 1, itemId: '', rate: '', qty: '1' }]);
 
